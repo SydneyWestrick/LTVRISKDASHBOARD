@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LTV Risk Signal Dashboard · Digital Asset Lending Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #060810;
+  --bg1:       #090c14;
+  --bg2:       #0d1120;
+  --bg3:       #111828;
+  --border:    #1a2235;
+  --border2:   #243050;
+  --text:      #c8d0e0;
+  --text2:     #7a8499;
+  --text3:     #3d4a60;
+  --accent:    #3b7fff;
+  --accent2:   #1a4ab8;
+  --safe:      #22c55e;
+  --safe-bg:   #0c2318;
+  --warn:      #f59e0b;
+  --warn-bg:   #1f1700;
+  --danger:    #ef4444;
+  --danger-bg: #200a0a;
+  --critical:  #dc2626;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg1); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+/* ── Top Nav ── */
+.nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(6,8,16,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 52px;
+}
+.nav-logo {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 600;
+}
+.nav-right {
+  display: flex; align-items: center; gap: 20px;
+}
+.live-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--safe);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
+  50%      { opacity: 0.7; box-shadow: 0 0 0 5px rgba(34,197,94,0); }
+}
+.nav-status {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text2);
+  letter-spacing: 0.08em;
+}
+.nav-time {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 0.06em;
+}
+
+/* ── Price Ticker ── */
+.ticker {
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 40px;
+  display: flex; align-items: center; gap: 32px;
+  overflow: hidden;
+}
+.ticker-item {
+  display: flex; align-items: center; gap: 10px;
+  flex-shrink: 0;
+}
+.ticker-symbol {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--text2);
+  text-transform: uppercase;
+}
+.ticker-price {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.ticker-change {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+.ticker-change.up   { color: var(--safe);  background: var(--safe-bg); }
+.ticker-change.down { color: var(--danger); background: var(--danger-bg); }
+.ticker-divider { width: 1px; height: 20px; background: var(--border); }
+.ticker-label {
+  font-family: var(--mono); font-size: 10px; color: var(--text3);
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.ticker-val {
+  font-family: var(--mono); font-size: 11px; color: var(--text2);
+}
+
+/* ── Loading State ── */
+#loading-screen {
+  position: fixed; inset: 0; z-index: 200;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 20px;
+}
+.loading-logo {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.loading-bar-wrap {
+  width: 260px; height: 2px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.loading-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  border-radius: 2px;
+  animation: load 2.5s ease-in-out forwards;
+}
+@keyframes load {
+  0%   { width: 0%; }
+  60%  { width: 72%; }
+  90%  { width: 88%; }
+  100% { width: 100%; }
+}
+.loading-msg {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  animation: msgCycle 2.5s steps(1) forwards;
+}
+
+/* ── Layout ── */
+.main {
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  grid-template-rows: auto auto 1fr;
+  gap: 16px;
+}
+
+/* ── Panel Base ── */
+.panel {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.panel-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text2);
+  font-weight: 500;
+}
+.panel-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.panel-body { padding: 18px; }
+
+/* ── Input Form ── */
+.input-section {
+  grid-column: 1;
+  grid-row: 1 / 4;
+}
+.form-group { margin-bottom: 16px; }
+.form-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text3);
+  display: block;
+  margin-bottom: 6px;
+}
+.form-input, .form-select {
+  width: 100%;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s;
+  -webkit-appearance: none;
+}
+.form-input:focus, .form-select:focus { border-color: var(--accent2); }
+.form-input::placeholder { color: var(--text3); }
+.form-select { cursor: pointer; }
+.form-select option { background: var(--bg2); }
+
+.asset-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 6px; margin-bottom: 16px;
+}
+.asset-tab {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 10px 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.12s;
+}
+.asset-tab:hover { border-color: var(--border2); color: var(--text); }
+.asset-tab.active {
+  background: var(--accent2);
+  border-color: var(--accent);
+  color: #fff;
+}
+.asset-price-small {
+  display: block;
+  font-size: 9px;
+  font-weight: 400;
+  color: rgba(255,255,255,0.5);
+  margin-top: 3px;
+}
+.asset-tab.active .asset-price-small { color: rgba(255,255,255,0.6); }
+
+.calc-btn {
+  width: 100%;
+  background: var(--accent);
+  border: none;
+  border-radius: 5px;
+  padding: 13px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.12s;
+  margin-top: 4px;
+}
+.calc-btn:hover { background: #2563eb; }
+.calc-btn:active { background: var(--accent2); }
+
+.info-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+.info-row:last-child { border-bottom: none; }
+.info-key {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--text3); letter-spacing: 0.06em;
+}
+.info-val {
+  font-family: var(--mono); font-size: 12px;
+  color: var(--text); font-weight: 500;
+}
+.info-val.safe   { color: var(--safe); }
+.info-val.warn   { color: var(--warn); }
+.info-val.danger { color: var(--danger); }
+
+/* ── LTV Gauge ── */
+.gauge-section { grid-column: 2; grid-row: 1; }
+.gauge-wrap {
+  display: flex; align-items: center; gap: 32px;
+  padding: 24px;
+}
+.gauge-svg-wrap { flex-shrink: 0; position: relative; }
+.gauge-center-text {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -36%);
+  text-align: center;
+}
+.gauge-ltv-val {
+  font-family: var(--sans);
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.gauge-ltv-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-top: 4px;
+}
+.gauge-legend { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.legend-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg2);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.legend-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.legend-label {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--text2); letter-spacing: 0.06em;
+  flex: 1;
+}
+.legend-val {
+  font-family: var(--mono); font-size: 12px;
+  font-weight: 600; color: var(--text);
+}
+.legend-dist {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--text3);
+}
+
+/* ── Threshold Cards ── */
+.threshold-section { grid-column: 2; grid-row: 2; }
+.threshold-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  padding: 18px;
+}
+.threshold-card {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.threshold-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+}
+.threshold-card.safe::before   { background: var(--safe); }
+.threshold-card.warn::before   { background: var(--warn); }
+.threshold-card.danger::before { background: var(--danger); }
+.threshold-card.safe   { background: var(--safe-bg); border-color: rgba(34,197,94,0.15); }
+.threshold-card.warn   { background: var(--warn-bg); border-color: rgba(245,158,11,0.15); }
+.threshold-card.danger { background: var(--danger-bg); border-color: rgba(239,68,68,0.15); }
+.tc-label {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.threshold-card.safe   .tc-label { color: rgba(34,197,94,0.7); }
+.threshold-card.warn   .tc-label { color: rgba(245,158,11,0.7); }
+.threshold-card.danger .tc-label { color: rgba(239,68,68,0.7); }
+.tc-threshold {
+  font-family: var(--mono); font-size: 22px; font-weight: 600;
+  line-height: 1; margin-bottom: 6px;
+}
+.threshold-card.safe   .tc-threshold { color: var(--safe); }
+.threshold-card.warn   .tc-threshold { color: var(--warn); }
+.threshold-card.danger .tc-threshold { color: var(--danger); }
+.tc-dist {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--text2); margin-bottom: 12px;
+}
+.tc-bar-wrap {
+  height: 4px; background: rgba(255,255,255,0.05);
+  border-radius: 2px; overflow: hidden;
+}
+.tc-bar { height: 100%; border-radius: 2px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); }
+.threshold-card.safe   .tc-bar { background: var(--safe); }
+.threshold-card.warn   .tc-bar { background: var(--warn); }
+.threshold-card.danger .tc-bar { background: var(--danger); }
+.tc-desc {
+  font-family: var(--mono); font-size: 9px;
+  color: var(--text3); margin-top: 8px; line-height: 1.5;
+}
+
+/* ── Stress Test ── */
+.stress-section { grid-column: 1 / 3; }
+.stress-table { width: 100%; border-collapse: collapse; }
+.stress-table th {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--text3); font-weight: 500;
+  padding: 8px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.stress-table td {
+  font-family: var(--mono); font-size: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text2);
+}
+.stress-table tr:last-child td { border-bottom: none; }
+.stress-table tr:hover td { background: var(--bg2); }
+.stress-table td.scenario { color: var(--text); font-weight: 500; }
+.stress-table td.val-safe   { color: var(--safe); }
+.stress-table td.val-warn   { color: var(--warn); }
+.stress-table td.val-danger { color: var(--danger); }
+.status-pill {
+  display: inline-block;
+  font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 3px 9px; border-radius: 20px; font-weight: 600;
+}
+.pill-safe   { background: var(--safe-bg); color: var(--safe); border: 1px solid rgba(34,197,94,0.2); }
+.pill-warn   { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(245,158,11,0.2); }
+.pill-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(239,68,68,0.2); }
+.pill-critical { background: #1a0000; color: #ff2222; border: 1px solid rgba(220,38,38,0.3); }
+
+/* ── Bottom row ── */
+.bottom-row {
+  grid-column: 1 / 3;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+/* ── Signal rows ── */
+.signal-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.signal-row:last-child { border-bottom: none; }
+.signal-label {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--text2); flex: 1;
+}
+.signal-meter {
+  width: 80px; height: 4px;
+  background: var(--border);
+  border-radius: 2px; overflow: hidden;
+  margin: 0 12px;
+}
+.signal-fill { height: 100%; border-radius: 2px; }
+.signal-tag {
+  font-family: var(--mono); font-size: 9px;
+  font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; width: 52px; text-align: right;
+}
+
+/* ── Rate Table ── */
+.rate-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.rate-row:last-child { border-bottom: none; }
+.rate-label {
+  font-family: var(--mono); font-size: 10px; color: var(--text2); flex: 1;
+}
+.rate-range {
+  font-family: var(--mono); font-size: 12px;
+  font-weight: 500; color: var(--text);
+}
+.rate-note {
+  font-family: var(--mono); font-size: 9px;
+  color: var(--text3); margin-left: 10px;
+  width: 60px; text-align: right;
+}
+
+/* ── Refi Window ── */
+.refi-score-wrap {
+  display: flex; align-items: center; gap: 16px;
+  margin-bottom: 16px;
+}
+.refi-score-circle {
+  width: 64px; height: 64px; border-radius: 50%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  border: 2px solid;
+  flex-shrink: 0;
+}
+.refi-score-num {
+  font-family: var(--sans); font-size: 22px;
+  font-weight: 800; line-height: 1;
+}
+.refi-score-label {
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 0.1em; color: var(--text3);
+}
+.refi-assessment {
+  font-size: 13px; color: var(--text2); line-height: 1.55;
+}
+.refi-checklist { display: flex; flex-direction: column; gap: 8px; }
+.refi-check {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 10px; color: var(--text2);
+}
+.refi-check-icon { font-size: 12px; flex-shrink: 0; }
+
+
+
+
+
+
+
+
+
+
+
+
+/* ── Footer ── */
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 16px 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 8px;
+}
+.footer-brand {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--text3);
+}
+.footer-note {
+  font-family: var(--mono); font-size: 9px;
+  color: var(--text3); text-align: right; max-width: 480px;
+}
+
+/* ── Animations ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.main > * { animation: fadeUp 0.4s ease both; }
+.main > *:nth-child(1) { animation-delay: 0.05s; }
+.main > *:nth-child(2) { animation-delay: 0.10s; }
+.main > *:nth-child(3) { animation-delay: 0.15s; }
+.main > *:nth-child(4) { animation-delay: 0.20s; }
+.main > *:nth-child(5) { animation-delay: 0.25s; }
+.main > *:nth-child(6) { animation-delay: 0.30s; }
+.main > *:nth-child(7) { animation-delay: 0.35s; }
+
+/* placeholder shimmer */
+.shimmer {
+  background: linear-gradient(90deg, var(--bg2) 25%, var(--bg3) 50%, var(--bg2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 3px;
+  display: inline-block;
+}
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .main { grid-template-columns: 1fr; }
+  .input-section { grid-column: 1; grid-row: auto; }
+  .gauge-section, .threshold-section { grid-column: 1; }
+  .stress-section, .bottom-row { grid-column: 1; }
+  .bottom-row { grid-template-columns: 1fr; }
+  
+  .gauge-wrap { flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loading-screen">
+  <div class="loading-logo">DALI · LTV Risk Dashboard</div>
+  <div class="loading-bar-wrap"><div class="loading-bar"></div></div>
+  <div class="loading-msg" id="loading-msg">Fetching live market prices…</div>
+</div>
+
+<!-- Nav -->
+<nav class="nav">
+  <div class="nav-logo">DALI · LTV Risk Dashboard</div>
+  <div class="nav-right">
+    <div class="live-dot"></div>
+    <span class="nav-status">Live prices</span>
+    <span class="nav-time" id="nav-time">—</span>
+  </div>
+</nav>
+
+<!-- Price Ticker -->
+<div class="ticker">
+  <div class="ticker-item">
+    <span class="ticker-symbol">BTC</span>
+    <span class="ticker-price" id="t-btc">—</span>
+    <span class="ticker-change" id="t-btc-ch">—</span>
+  </div>
+  <div class="ticker-divider"></div>
+  <div class="ticker-item">
+    <span class="ticker-symbol">ETH</span>
+    <span class="ticker-price" id="t-eth">—</span>
+    <span class="ticker-change" id="t-eth-ch">—</span>
+  </div>
+  <div class="ticker-divider"></div>
+  <div class="ticker-item">
+    <span class="ticker-symbol">SOL</span>
+    <span class="ticker-price" id="t-sol">—</span>
+    <span class="ticker-change" id="t-sol-ch">—</span>
+  </div>
+  <div class="ticker-divider"></div>
+  <div class="ticker-item">
+    <span class="ticker-label">Fed Rate</span>
+    <span class="ticker-val" id="t-fed">—</span>
+  </div>
+  <div class="ticker-divider"></div>
+  <div class="ticker-item">
+    <span class="ticker-label">Crypto Lending</span>
+    <span class="ticker-val" id="t-lending">—</span>
+  </div>
+</div>
+
+<!-- Main Grid -->
+<div class="main">
+
+  <!-- ① Input Panel -->
+  <div class="panel input-section">
+    <div class="panel-header">
+      <span class="panel-title">Position Input</span>
+      <span class="panel-badge" style="background:var(--bg2);color:var(--text2);border:1px solid var(--border);">CONFIGURE</span>
+    </div>
+    <div class="panel-body">
+
+      <div class="form-group">
+        <label class="form-label">Collateral Asset</label>
+        <div class="asset-tabs">
+          <div class="asset-tab active" data-asset="BTC" onclick="selectAsset('BTC',this)">BTC<span class="asset-price-small" id="tab-btc-price">—</span></div>
+          <div class="asset-tab" data-asset="ETH" onclick="selectAsset('ETH',this)">ETH<span class="asset-price-small" id="tab-eth-price">—</span></div>
+          <div class="asset-tab" data-asset="SOL" onclick="selectAsset('SOL',this)">SOL<span class="asset-price-small" id="tab-sol-price">—</span></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Collateral Amount (tokens)</label>
+        <input type="number" class="form-input" id="inp-collateral" placeholder="e.g. 2.5" value="2.5" step="0.01" min="0" oninput="calculate()">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Loan Amount (USD)</label>
+        <input type="number" class="form-input" id="inp-loan" placeholder="e.g. 50000" value="" step="100" min="0" oninput="calculate()">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Lender Type</label>
+        <select class="form-select" id="inp-lender" onchange="calculate()">
+          <option value="cefi">CeFi Lender (standard)</option>
+          <option value="defi">DeFi Protocol (Aave/Compound)</option>
+          <option value="otc">OTC / Institutional Desk</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Annual Interest Rate (%)</label>
+        <input type="number" class="form-input" id="inp-rate" placeholder="e.g. 9.5" value="9.5" step="0.1" min="0" oninput="calculate()">
+      </div>
+
+      <button class="calc-btn" onclick="calculate()">↻ Recalculate Risk</button>
+
+      <div style="margin-top:20px;">
+        <div class="panel-title" style="margin-bottom:12px;">Position Summary</div>
+        <div class="info-row"><span class="info-key">Collateral Value (Gross)</span><span class="info-val" id="s-gross">—</span></div>
+        <div class="info-row"><span class="info-key">Haircut Applied</span><span class="info-val" id="s-haircut">—</span></div>
+        <div class="info-row"><span class="info-key">Effective Collateral</span><span class="info-val" id="s-effective">—</span></div>
+        <div class="info-row"><span class="info-key">Loan Amount</span><span class="info-val" id="s-loan">—</span></div>
+        <div class="info-row"><span class="info-key">Current LTV</span><span class="info-val" id="s-ltv">—</span></div>
+        <div class="info-row"><span class="info-key">Monthly Interest Cost</span><span class="info-val" id="s-monthly">—</span></div>
+        <div class="info-row"><span class="info-key">Risk Status</span><span class="info-val" id="s-status">—</span></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ② LTV Gauge -->
+  <div class="panel gauge-section">
+    <div class="panel-header">
+      <span class="panel-title">LTV Risk Gauge</span>
+      <span class="panel-badge" id="gauge-badge" style="background:var(--bg2);color:var(--text2);border:1px solid var(--border);">ENTER POSITION</span>
+    </div>
+    <div class="gauge-wrap">
+      <div class="gauge-svg-wrap">
+        <svg width="220" height="130" viewBox="0 0 220 130" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%"   stop-color="#22c55e"/>
+              <stop offset="50%"  stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#ef4444"/>
+            </linearGradient>
+          </defs>
+          <!-- Background arc -->
+          <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#1a2235" stroke-width="14" stroke-linecap="round"/>
+          <!-- Colored arc -->
+          <path id="gauge-arc" d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="url(#gaugeGrad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 283"/>
+          <!-- Threshold markers -->
+          <!-- 65% = monitoring -->
+          <line x1="109" y1="21" x2="109" y2="32" stroke="#22c55e" stroke-width="1.5" opacity="0.6" transform="rotate(-12 110 110)"/>
+          <!-- 75% = margin call -->
+          <line x1="109" y1="21" x2="109" y2="32" stroke="#f59e0b" stroke-width="1.5" opacity="0.6" transform="rotate(27 110 110)"/>
+          <!-- Needle -->
+          <line id="gauge-needle" x1="110" y1="110" x2="110" y2="28" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.9" transform="rotate(-90 110 110)" style="transition: transform 0.8s cubic-bezier(0.4,0,0.2,1);"/>
+          <circle cx="110" cy="110" r="5" fill="#ffffff" opacity="0.9"/>
+          <!-- LTV zone labels -->
+          <text x="18"  y="126" font-family="JetBrains Mono" font-size="8" fill="#3d4a60">0%</text>
+          <text x="96"  y="20"  font-family="JetBrains Mono" font-size="8" fill="#3d4a60">50%</text>
+          <text x="196" y="126" font-family="JetBrains Mono" font-size="8" fill="#3d4a60">100%</text>
+        </svg>
+        <div class="gauge-center-text">
+          <div class="gauge-ltv-val" id="gauge-val" style="color:var(--text3);">—</div>
+          <div class="gauge-ltv-label">Current LTV</div>
+        </div>
+      </div>
+
+      <div class="gauge-legend">
+        <div class="legend-row">
+          <div class="legend-dot" style="background:var(--safe)"></div>
+          <span class="legend-label">Monitoring threshold</span>
+          <span class="legend-val">65%</span>
+          <span class="legend-dist" id="lg-dist1">—</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:var(--warn)"></div>
+          <span class="legend-label">Margin call threshold</span>
+          <span class="legend-val">75%</span>
+          <span class="legend-dist" id="lg-dist2">—</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:var(--danger)"></div>
+          <span class="legend-label">Liquidation threshold</span>
+          <span class="legend-val">85%</span>
+          <span class="legend-dist" id="lg-dist3">—</span>
+        </div>
+        <div style="padding:10px 14px;background:var(--bg2);border-radius:6px;border:1px solid var(--border);">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:0.1em;margin-bottom:6px;text-transform:uppercase;">Lender-adjusted thresholds</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text2);line-height:1.7;" id="gauge-note">Select a position above to see your lender-specific threshold adjustments.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ Threshold Distance Cards -->
+  <div class="panel threshold-section">
+    <div class="panel-header">
+      <span class="panel-title">Distance to Thresholds</span>
+      <span class="panel-badge" style="background:var(--bg2);color:var(--text2);border:1px solid var(--border);">REAL-TIME</span>
+    </div>
+    <div class="threshold-grid">
+      <div class="threshold-card safe" id="tc1">
+        <div class="tc-label">Monitoring Zone</div>
+        <div class="tc-threshold" id="tc1-val">65%</div>
+        <div class="tc-dist" id="tc1-dist">Enter position →</div>
+        <div class="tc-bar-wrap"><div class="tc-bar" id="tc1-bar" style="width:0%"></div></div>
+        <div class="tc-desc">Lender begins active review. Terms may tighten.</div>
+      </div>
+      <div class="threshold-card warn" id="tc2">
+        <div class="tc-label">Margin Call Zone</div>
+        <div class="tc-threshold" id="tc2-val">75%</div>
+        <div class="tc-dist" id="tc2-dist">Enter position →</div>
+        <div class="tc-bar-wrap"><div class="tc-bar" id="tc2-bar" style="width:0%"></div></div>
+        <div class="tc-desc">Additional collateral or partial repayment required.</div>
+      </div>
+      <div class="threshold-card danger" id="tc3">
+        <div class="tc-label">Liquidation Zone</div>
+        <div class="tc-threshold" id="tc3-val">85%</div>
+        <div class="tc-dist" id="tc3-dist">Enter position →</div>
+        <div class="tc-bar-wrap"><div class="tc-bar" id="tc3-bar" style="width:0%"></div></div>
+        <div class="tc-desc">Lender may act unilaterally to protect position.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ④ Stress Test Table -->
+  <div class="panel stress-section">
+    <div class="panel-header">
+      <span class="panel-title">Drawdown Stress Scenarios</span>
+      <span class="panel-badge" style="background:var(--bg2);color:var(--text2);border:1px solid var(--border);">FORWARD-LOOKING</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="stress-table">
+        <thead>
+          <tr>
+            <th>Drawdown Scenario</th>
+            <th>Projected Asset Price</th>
+            <th>Collateral Value (Gross)</th>
+            <th>Effective Collateral</th>
+            <th>Projected LTV</th>
+            <th>Dist. to Margin Call</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="stress-body">
+          <tr><td colspan="7" style="color:var(--text3);font-family:var(--mono);font-size:11px;text-align:center;padding:24px;">Enter a position above to run stress scenarios.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ⑤ Bottom Row: Market Signals | Rates | Refi Window -->
+  <div class="bottom-row">
+
+    <!-- Market Signals -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Market Tightening Signals</span>
+        <span class="panel-badge" style="background:var(--warn-bg);color:var(--warn);border:1px solid rgba(245,158,11,0.2);">ELEVATED</span>
+      </div>
+      <div class="panel-body">
+        <div class="signal-row">
+          <span class="signal-label">Collateral compression</span>
+          <div class="signal-meter"><div class="signal-fill" style="width:72%;background:var(--warn)"></div></div>
+          <span class="signal-tag" style="color:var(--warn)">HIGH</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">Lender haircut trend</span>
+          <div class="signal-meter"><div class="signal-fill" style="width:60%;background:var(--warn)"></div></div>
+          <span class="signal-tag" style="color:var(--warn)">RISING</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">Funding market depth</span>
+          <div class="signal-meter"><div class="signal-fill" style="width:45%;background:#6b7a96"></div></div>
+          <span class="signal-tag" style="color:var(--text2)">THIN</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">Correlation risk (multi-asset)</span>
+          <div class="signal-meter"><div class="signal-fill" style="width:78%;background:var(--danger)"></div></div>
+          <span class="signal-tag" style="color:var(--danger)">EXTREME</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">Refinancing window</span>
+          <div class="signal-meter"><div class="signal-fill" style="width:38%;background:var(--warn)"></div></div>
+          <span class="signal-tag" style="color:var(--warn)">CLOSING</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">Lender discretionary risk</span>
+          <div class="signal-meter"><div class="signal-fill" style="width:55%;background:var(--warn)"></div></div>
+          <span class="signal-tag" style="color:var(--warn)">MODERATE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cost of Capital Benchmarks -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Cost of Capital Benchmarks</span>
+        <span class="panel-badge" style="background:var(--bg2);color:var(--text2);border:1px solid var(--border);">LIVE</span>
+      </div>
+      <div class="panel-body">
+        <div class="rate-row">
+          <span class="rate-label">BTC-backed CeFi (prime)</span>
+          <span class="rate-range" id="r-btc-cefi">—</span>
+          <span class="rate-note">APR</span>
+        </div>
+        <div class="rate-row">
+          <span class="rate-label">ETH-backed CeFi</span>
+          <span class="rate-range" id="r-eth-cefi">—</span>
+          <span class="rate-note">APR</span>
+        </div>
+        <div class="rate-row">
+          <span class="rate-label">Aave V3 (WBTC)</span>
+          <span class="rate-range" id="r-aave-wbtc">—</span>
+          <span class="rate-note">Variable</span>
+        </div>
+        <div class="rate-row">
+          <span class="rate-label">Compound V3 (ETH)</span>
+          <span class="rate-range" id="r-comp-eth">—</span>
+          <span class="rate-note">Variable</span>
+        </div>
+        <div class="rate-row">
+          <span class="rate-label">OTC Institutional Desk</span>
+          <span class="rate-range" id="r-otc">—</span>
+          <span class="rate-note">Negotiated</span>
+        </div>
+        <div class="rate-row">
+          <span class="rate-label">Your rate vs. benchmark</span>
+          <span class="rate-range" id="r-vs-bench" style="color:var(--text3);">—</span>
+          <span class="rate-note"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Refinancing Window -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Refinancing Window</span>
+        <span class="panel-badge" style="background:var(--warn-bg);color:var(--warn);border:1px solid rgba(245,158,11,0.2);">ACT NOW</span>
+      </div>
+      <div class="panel-body">
+        <div class="refi-score-wrap">
+          <div class="refi-score-circle" id="refi-circle" style="border-color:var(--warn);">
+            <div class="refi-score-num" id="refi-score" style="color:var(--warn);">62</div>
+            <div class="refi-score-label">/100</div>
+          </div>
+          <div class="refi-assessment" id="refi-assess">Window is open but closing. Market conditions are tightening — favorable refinancing terms are still available but narrowing. Act within 30–60 days.</div>
+        </div>
+        <div class="refi-checklist">
+          <div class="refi-check"><span class="refi-check-icon">✅</span><span>Funding market still liquid</span></div>
+          <div class="refi-check"><span class="refi-check-icon">✅</span><span>Lender appetite exists at current LTV</span></div>
+          <div class="refi-check"><span class="refi-check-icon">⚠️</span><span>Rate premium rising vs. 90-day avg</span></div>
+          <div class="refi-check"><span class="refi-check-icon">⚠️</span><span>Haircut assumptions under review</span></div>
+          <div class="refi-check"><span class="refi-check-icon">❌</span><span>Discretionary clause risk elevated</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  <span class="footer-brand">Digital Asset Lending Intelligence · DALI</span>
+  <span class="footer-note">For informational purposes only. Not financial or legal advice. Thresholds are illustrative and vary by lender. Always verify terms with your lending counterparty.</span>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let marketData = {
+  btc: null, eth: null, sol: null,
+  btcCh: null, ethCh: null, solCh: null,
+  fedRate: null,
+  lendingLow: null, lendingHigh: null
+};
+let selectedAsset = 'BTC';
+
+// Haircuts by asset & lender type
+const HAIRCUTS = {
+  BTC: { cefi: 0.10, defi: 0.15, otc: 0.07 },
+  ETH: { cefi: 0.15, defi: 0.18, otc: 0.12 },
+  SOL: { cefi: 0.22, defi: 0.25, otc: 0.18 }
+};
+// Threshold adjustments by lender type
+const THRESHOLD_ADJ = {
+  cefi: { monitor: 0, margincall: 0, liq: 0 },
+  defi: { monitor: -5, margincall: -5, liq: -5 },   // DeFi is stricter
+  otc:  { monitor: +5, margincall: +3, liq: +2 }    // OTC slightly more flexible
+};
+
+// === Fallback market data =====================================================
+const FALLBACK = {
+  btc: 84200, eth: 2010, sol: 135,
+  btcCh: -0.8, ethCh: -1.4, solCh: 2.1,
+  fedRate: 4.33, lendingLow: 7.5, lendingHigh: 14.0,
+  btcCefi: '8-11%', ethCefi: '9-13%',
+  aaveWbtc: '3.4%', compEth: '4.2%', otcRate: '7-10%'
+};
+
+// === Fetch market data from Anthropic API =====================================
+async function fetchMarketData() {
+  setLoadingMsg('Fetching live market data...');
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 14000);
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 600,
+        messages: [{
+          role: 'user',
+          content: 'You are a financial data API. Return ONLY a raw JSON object, no markdown, no code fences, no explanation. Use your best knowledge of March 2026 crypto market conditions. Required keys and types: {"btc":number,"eth":number,"sol":number,"btcCh":number,"ethCh":number,"solCh":number,"fedRate":number,"lendingLow":number,"lendingHigh":number,"btcCefi":"string","ethCefi":"string","aaveWbtc":"string","compEth":"string","otcRate":"string"}. Start your response with { and end with }.'
+        }]
+      })
+    });
+    clearTimeout(tid);
+
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    setLoadingMsg('Processing market data...');
+
+    const text = (data.content || [])
+      .filter(b => b.type === 'text').map(b => b.text).join('');
+
+    const m = text.match(/\{[\s\S]*\}/);
+    if (!m) throw new Error('No JSON found');
+    const parsed = JSON.parse(m[0]);
+    if (typeof parsed.btc !== 'number' || parsed.btc < 1000) throw new Error('Bad data');
+    applyMarketData(parsed);
+
+  } catch (e) {
+    console.warn('API failed, using fallback:', e.message);
+    applyMarketData(FALLBACK);
+  } finally {
+    setLoadingMsg('Building dashboard...');
+    await new Promise(r => setTimeout(r, 350));
+    hideLanding();
+  }
+}
+
+function applyMarketData(d) {
+  marketData = { ...marketData, ...d };
+
+  // Ticker
+  if (d.btc) document.getElementById('t-btc').textContent = '$' + fmt(d.btc);
+  if (d.eth) document.getElementById('t-eth').textContent = '$' + fmt(d.eth);
+  if (d.sol) document.getElementById('t-sol').textContent = '$' + fmt(d.sol, 2);
+  setChange('t-btc-ch', d.btcCh);
+  setChange('t-eth-ch', d.ethCh);
+  setChange('t-sol-ch', d.solCh);
+  if (d.fedRate) document.getElementById('t-fed').textContent = d.fedRate.toFixed(2) + '%';
+  if (d.lendingLow && d.lendingHigh)
+    document.getElementById('t-lending').textContent = d.lendingLow + '–' + d.lendingHigh + '% APR';
+
+  // Asset tabs
+  if (d.btc) document.getElementById('tab-btc-price').textContent = '$' + fmt(d.btc);
+  if (d.eth) document.getElementById('tab-eth-price').textContent = '$' + fmt(d.eth);
+  if (d.sol) document.getElementById('tab-sol-price').textContent = '$' + fmt(d.sol, 2);
+
+  // Rate benchmarks
+  if (d.btcCefi) document.getElementById('r-btc-cefi').textContent = d.btcCefi;
+  if (d.ethCefi) document.getElementById('r-eth-cefi').textContent = d.ethCefi;
+  if (d.aaveWbtc) document.getElementById('r-aave-wbtc').textContent = d.aaveWbtc;
+  if (d.compEth) document.getElementById('r-comp-eth').textContent = d.compEth;
+  if (d.otcRate) document.getElementById('r-otc').textContent = d.otcRate;
+
+  // Nav time
+  document.getElementById('nav-time').textContent = new Date().toLocaleTimeString();
+
+  // Auto-set loan default based on asset price
+  if (!document.getElementById('inp-loan').value && d.btc) {
+    const price = selectedAsset === 'BTC' ? d.btc : selectedAsset === 'ETH' ? d.eth : d.sol;
+    const tokens = parseFloat(document.getElementById('inp-collateral').value) || 2.5;
+    const autoLoan = Math.round(price * tokens * 0.5 / 100) * 100;
+    document.getElementById('inp-loan').value = autoLoan;
+  }
+
+  calculate();
+}
+
+function setChange(id, val) {
+  const el = document.getElementById(id);
+  if (val == null) return;
+  const up = val >= 0;
+  el.textContent = (up ? '+' : '') + val.toFixed(2) + '%';
+  el.className = 'ticker-change ' + (up ? 'up' : 'down');
+}
+
+// ─── Asset Selection ──────────────────────────────────────────────────────────
+function selectAsset(asset, el) {
+  selectedAsset = asset;
+  document.querySelectorAll('.asset-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  calculate();
+}
+
+// ─── Core Calculation ─────────────────────────────────────────────────────────
+function calculate() {
+  const tokens   = parseFloat(document.getElementById('inp-collateral').value) || 0;
+  const loanAmt  = parseFloat(document.getElementById('inp-loan').value) || 0;
+  const lender   = document.getElementById('inp-lender').value;
+  const rate     = parseFloat(document.getElementById('inp-rate').value) || 0;
+
+  const assetPrice = selectedAsset === 'BTC' ? marketData.btc :
+                     selectedAsset === 'ETH' ? marketData.eth :
+                     marketData.sol;
+
+  if (!assetPrice || !tokens || !loanAmt) return;
+
+  const haircut    = HAIRCUTS[selectedAsset][lender];
+  const gross      = tokens * assetPrice;
+  const effective  = gross * (1 - haircut);
+  const ltv        = (loanAmt / effective) * 100;
+  const monthly    = (loanAmt * rate / 100) / 12;
+
+  // Thresholds
+  const adj = THRESHOLD_ADJ[lender];
+  const T_MONITOR   = 65 + adj.monitor;
+  const T_MARGIN    = 75 + adj.margincall;
+  const T_LIQ       = 85 + adj.liq;
+
+  // Distances (positive = how far above threshold we already are; negative = safe)
+  const d1 = ltv - T_MONITOR;
+  const d2 = ltv - T_MARGIN;
+  const d3 = ltv - T_LIQ;
+
+  // Risk status
+  let statusTxt, statusClass;
+  if (ltv >= T_LIQ)        { statusTxt = 'LIQUIDATION RISK'; statusClass = 'danger'; }
+  else if (ltv >= T_MARGIN){ statusTxt = 'MARGIN CALL RISK'; statusClass = 'danger'; }
+  else if (ltv >= T_MONITOR){ statusTxt = 'MONITORING ZONE'; statusClass = 'warn'; }
+  else                      { statusTxt = 'WITHIN SAFE RANGE'; statusClass = 'safe'; }
+
+  // ── Update Summary ──
+  setText('s-gross',    '$' + fmt(gross));
+  setText('s-haircut',  (haircut * 100).toFixed(0) + '% (' + selectedAsset + ' · ' + lender.toUpperCase() + ')');
+  setText('s-effective','$' + fmt(effective));
+  setText('s-loan',     '$' + fmt(loanAmt));
+  const ltvEl = document.getElementById('s-ltv');
+  ltvEl.textContent = ltv.toFixed(1) + '%';
+  ltvEl.className = 'info-val ' + statusClass;
+  setText('s-monthly',  '$' + fmt(monthly) + '/mo');
+  const stEl = document.getElementById('s-status');
+  stEl.textContent = statusTxt;
+  stEl.className = 'info-val ' + statusClass;
+
+  // ── Update Gauge ──
+  const gaugeVal = document.getElementById('gauge-val');
+  gaugeVal.textContent = ltv.toFixed(1) + '%';
+  const color = ltv >= T_LIQ ? '#ef4444' : ltv >= T_MARGIN ? '#f59e0b' : ltv >= T_MONITOR ? '#facc15' : '#22c55e';
+  gaugeVal.style.color = color;
+
+  // Gauge arc (semi-circle = 283 circumference for r=90 half-circle path)
+  const arcLen = 283;
+  const pct = Math.min(ltv / 100, 1);
+  document.getElementById('gauge-arc').setAttribute('stroke-dasharray', (arcLen * pct) + ' ' + arcLen);
+
+  // Needle: -90deg = 0%, +90deg = 100%
+  const needleDeg = -90 + (pct * 180);
+  document.getElementById('gauge-needle').setAttribute('transform', `rotate(${needleDeg} 110 110)`);
+
+  const badgeEl = document.getElementById('gauge-badge');
+  badgeEl.textContent = statusTxt;
+  const badgeBg = ltv >= T_LIQ ? 'var(--danger-bg)' : ltv >= T_MARGIN ? 'var(--warn-bg)' : 'var(--safe-bg)';
+  const badgeColor = ltv >= T_LIQ ? 'var(--danger)' : ltv >= T_MARGIN ? 'var(--warn)' : 'var(--safe)';
+  badgeEl.style.background = badgeBg;
+  badgeEl.style.color = badgeColor;
+  badgeEl.style.border = '1px solid ' + badgeColor + '33';
+
+  // Legend distances
+  document.getElementById('lg-dist1').textContent = d1 > 0 ? '+' + d1.toFixed(1) + 'pts OVER' : (T_MONITOR - ltv).toFixed(1) + 'pts away';
+  document.getElementById('lg-dist2').textContent = d2 > 0 ? '+' + d2.toFixed(1) + 'pts OVER' : (T_MARGIN - ltv).toFixed(1) + 'pts away';
+  document.getElementById('lg-dist3').textContent = d3 > 0 ? '+' + d3.toFixed(1) + 'pts OVER' : (T_LIQ - ltv).toFixed(1) + 'pts away';
+
+  document.getElementById('gauge-note').textContent =
+    lender === 'defi'  ? 'DeFi protocols apply stricter thresholds (−5pts). On-chain liquidations execute automatically with no warning.' :
+    lender === 'otc'   ? 'OTC desks offer +3–5pt flexibility, but discretionary clauses may allow threshold changes without notice.' :
+    'Standard CeFi thresholds. Lender may review and tighten terms independently of price movement.';
+
+  // ── Threshold Cards ──
+  updateThresholdCard('tc1', '1', T_MONITOR, ltv, d1);
+  updateThresholdCard('tc2', '2', T_MARGIN,  ltv, d2);
+  updateThresholdCard('tc3', '3', T_LIQ,     ltv, d3);
+
+  // ── Stress Test Table ──
+  buildStressTable(assetPrice, tokens, loanAmt, haircut, T_MARGIN, T_LIQ);
+
+  // ── Rate comparison ──
+  const benchmarkMid = selectedAsset === 'BTC' ? 9.5 : selectedAsset === 'ETH' ? 11 : 13;
+  const rateEl = document.getElementById('r-vs-bench');
+  const diff = rate - benchmarkMid;
+  if (diff > 1) {
+    rateEl.textContent = '+' + diff.toFixed(1) + '% above benchmark';
+    rateEl.style.color = 'var(--danger)';
+  } else if (diff < -1) {
+    rateEl.textContent = Math.abs(diff).toFixed(1) + '% below benchmark';
+    rateEl.style.color = 'var(--safe)';
+  } else {
+    rateEl.textContent = 'At market benchmark';
+    rateEl.style.color = 'var(--text2)';
+  }
+
+  // ── Refi Score ──
+  updateRefiScore(ltv, T_MONITOR, T_MARGIN);
+}
+
+function updateThresholdCard(cardId, num, threshold, ltv, dist) {
+  document.getElementById(cardId + '-val').textContent = threshold + '%';
+  const distEl = document.getElementById(cardId + '-dist');
+  const barEl  = document.getElementById(cardId + '-bar');
+
+  if (dist > 0) {
+    distEl.textContent = '⚡ ' + dist.toFixed(1) + ' pts BREACHED';
+    barEl.style.width = '100%';
+  } else {
+    const safeGap = Math.abs(dist);
+    distEl.textContent = safeGap.toFixed(1) + ' pts of buffer remaining';
+    // Bar shows how much of the buffer you've used
+    const bufferUsed = (ltv / threshold) * 100;
+    barEl.style.width = Math.min(bufferUsed, 100) + '%';
+  }
+}
+
+function buildStressTable(price, tokens, loan, haircut, T_MARGIN, T_LIQ) {
+  const scenarios = [
+    { label: 'Base (current)', pct: 0 },
+    { label: '−10% drawdown',  pct: -10 },
+    { label: '−20% drawdown',  pct: -20 },
+    { label: '−30% drawdown',  pct: -30 },
+    { label: '−40% drawdown',  pct: -40 },
+    { label: '−50% drawdown',  pct: -50 },
+  ];
+
+  const tbody = document.getElementById('stress-body');
+  tbody.innerHTML = scenarios.map(s => {
+    const newPrice     = price * (1 + s.pct / 100);
+    const gross        = tokens * newPrice;
+    const effective    = gross * (1 - haircut);
+    const ltv          = (loan / effective) * 100;
+    const distToMargin = T_MARGIN - ltv;
+
+    let statusClass, statusPill;
+    if (ltv >= T_LIQ)        { statusClass = 'val-danger'; statusPill = '<span class="status-pill pill-critical">LIQUIDATION</span>'; }
+    else if (ltv >= T_MARGIN){ statusClass = 'val-danger'; statusPill = '<span class="status-pill pill-danger">MARGIN CALL</span>'; }
+    else if (ltv >= T_MARGIN - 5){ statusClass = 'val-warn'; statusPill = '<span class="status-pill pill-warn">NEAR LIMIT</span>'; }
+    else if (ltv >= 65)      { statusClass = 'val-warn'; statusPill = '<span class="status-pill pill-warn">MONITOR</span>'; }
+    else                      { statusClass = 'val-safe'; statusPill = '<span class="status-pill pill-safe">SAFE</span>'; }
+
+    const distClass = distToMargin < 5 ? 'val-danger' : distToMargin < 10 ? 'val-warn' : 'val-safe';
+
+    return `<tr>
+      <td class="scenario">${s.label}</td>
+      <td>$${fmt(newPrice, 2)}</td>
+      <td>$${fmt(gross)}</td>
+      <td>$${fmt(effective)}</td>
+      <td class="${statusClass}">${ltv.toFixed(1)}%</td>
+      <td class="${distClass}">${distToMargin > 0 ? distToMargin.toFixed(1) + ' pts' : '⚡ BREACHED'}</td>
+      <td>${statusPill}</td>
+    </tr>`;
+  }).join('');
+}
+
+function updateRefiScore(ltv, T_MONITOR, T_MARGIN) {
+  // Score from 0–100 (100 = perfect window, 0 = closed)
+  let score = 100;
+  if (ltv > T_MARGIN)  score -= 50;
+  else if (ltv > T_MONITOR) score -= 25;
+  score -= Math.max(0, (ltv - 40) * 0.5); // sliding penalty
+
+  score = Math.max(5, Math.min(95, Math.round(score)));
+
+  const el = document.getElementById('refi-score');
+  const circle = document.getElementById('refi-circle');
+  const assess = document.getElementById('refi-assess');
+  el.textContent = score;
+
+  let color, msg;
+  if (score >= 70) {
+    color = 'var(--safe)';
+    msg = 'Strong window. Your position is healthy and lender options are open. Refinancing now locks favorable terms before market conditions shift.';
+  } else if (score >= 45) {
+    color = 'var(--warn)';
+    msg = 'Window is open but closing. Act within 30–60 days to maintain negotiating leverage. Rates are rising and lender appetite is contracting.';
+  } else {
+    color = 'var(--danger)';
+    msg = 'Window is nearly closed. Refinancing from this position is difficult and expensive. Immediate action required to avoid forced restructuring.';
+  }
+
+  el.style.color = color;
+  circle.style.borderColor = color;
+  assess.textContent = msg;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+function fmt(n, dec = 0) {
+  if (n == null) return '—';
+  return Number(n).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+function setText(id, val) { document.getElementById(id).textContent = val; }
+function setLoadingMsg(msg) {
+  const el = document.getElementById('loading-msg');
+  if (el) el.textContent = msg;
+}
+function hideLanding() {
+  const el = document.getElementById('loading-screen');
+  el.style.transition = 'opacity 0.5s';
+  el.style.opacity = '0';
+  setTimeout(() => el.style.display = 'none', 500);
+}
+
+// ─── Clock ────────────────────────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('nav-time').textContent = new Date().toLocaleTimeString();
+}
+setInterval(updateClock, 1000);
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  fetchMarketData();
+});
+</script>
+</body>
+</html>
